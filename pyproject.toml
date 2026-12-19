@@ -7,13 +7,13 @@ authors = [
     { name = "Jaedolph - Lord of Games" }
 ]
 dependencies = [
-    "obsws-python",
-    "requests",
-    "pytz",
-    "tabulate",
-    "twitchAPI",
-    "pwinput",
-    "websocket-client",
+    "obsws-python == 1.*",
+    "requests == 2.*",
+    "pytz >= 2024.1",
+    "tabulate == 0.*",
+    "twitchAPI == 4.*",
+    "pwinput == 1.*",
+    "websocket-client == 1.*",
 ]
 
 [project.scripts]
