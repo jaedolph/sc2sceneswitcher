@@ -124,6 +124,16 @@ class Runner:
         except TwitchAPIException as exp:
             LOG.error("Failed to end prediction: %s", exp)
 
+    async def cancel_prediction(self) -> None:
+        """Cancel the current prediction because the result of the game could not be found."""
+        try:
+            LOG.warning("Cancelling prediction because the result of the game is not known")
+            assert self.predictions is not None and self.prediction is not None
+            await self.predictions.cancel_prediction(self.prediction)
+            self.prediction = None
+        except TwitchAPIException as exp:
+            LOG.error("Failed to cancel prediction: %s", exp)
+
     async def on_game_enter(self) -> None:
         """Run tasks when the user has just entered a game."""
         # switch to in game scene
@@ -203,6 +213,10 @@ class Runner:
                 # once the result of the game is known, pay out the prediction
                 if self.prediction and self.predictions and self.streamer_won is not None:
                     await self.end_prediction()
+                # stopped searching without a result, so refund the bets instead of leaving the
+                # prediction to be paid out with the next game's result
+                elif self.prediction and self.predictions and self.replays.last_replay_found:
+                    await self.cancel_prediction()
 
     async def poll(self) -> None:
         """Poll SC2 game status and run any required tasks."""

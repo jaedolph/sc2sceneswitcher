@@ -64,6 +64,16 @@ class Predictions:
                     self.broadcaster.id, prediction.id, PredictionStatus.CANCELED
                 )
 
+    async def cancel_prediction(self, prediction: Prediction) -> None:
+        """Cancels the prediction and refunds all bets.
+
+        :param prediction: prediction to cancel
+        """
+        assert self.twitch is not None
+        await self.twitch.end_prediction(
+            self.broadcaster.id, prediction.id, PredictionStatus.CANCELED
+        )
+
     async def lock_prediction(self, prediction: Prediction) -> None:
         """Locks the prediction to not accept any additional bets.
 
