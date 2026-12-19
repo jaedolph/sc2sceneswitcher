@@ -13,6 +13,10 @@ DEFAULT_CONFIG_FILE_PATH = str(pathlib.Path.home() / DEFAULT_CONFIG_FILE_NAME)
 DEFAULT_LAST_GAME_FILE_NAME = "last_game.txt"
 DEFAULT_LAST_GAME_FILE_PATH = str(pathlib.Path.home() / DEFAULT_LAST_GAME_FILE_NAME)
 
+REPLAY_SOURCE_LOCAL = "LOCAL"
+REPLAY_SOURCE_SC2REPLAYSTATS = "SC2REPLAYSTATS"
+REPLAY_SOURCES = [REPLAY_SOURCE_LOCAL, REPLAY_SOURCE_SC2REPLAYSTATS]
+
 
 # pylint: disable=too-many-public-methods
 class Config:
@@ -48,7 +52,13 @@ class Config:
             ), 'Could not find section "SC2_REPLAY_STATS"'
             assert isinstance(self.sc2rs_enabled, bool)
             if self.sc2rs_enabled:
-                assert self.is_non_empty_string(self.sc2rs_authkey)
+                assert (
+                    self.replay_source in REPLAY_SOURCES
+                ), f"REPLAY_SOURCE must be one of {', '.join(REPLAY_SOURCES)}"
+                if self.replay_source == REPLAY_SOURCE_SC2REPLAYSTATS:
+                    assert self.is_non_empty_string(self.sc2rs_authkey)
+                if self.replay_source == REPLAY_SOURCE_LOCAL:
+                    assert self.is_non_empty_string(self.sc2_accounts_folder)
                 assert self.is_non_empty_string(self.last_game_file_path)
         except (configparser.Error, AssertionError, ValueError, KeyError) as exp:
             raise ConfigError(exp) from exp
@@ -93,9 +103,10 @@ class Config:
             assert self.config.has_section("TWITCH"), 'Could not find section "TWITCH"'
             assert isinstance(self.twitch_enabled, bool)
             if self.twitch_enabled:
-                assert (
-                    self.sc2rs_enabled
-                ), "SC2ReplayStats must be enabled to use the predictions feature"
+                assert self.sc2rs_enabled, (
+                    "Post game stats (SC2_REPLAY_STATS section) must be enabled to use the "
+                    "predictions feature"
+                )
                 assert self.is_non_empty_string(self.client_id)
                 assert self.is_non_empty_string(self.client_secret)
                 assert self.is_non_empty_string(self.broadcaster_name)
@@ -128,6 +139,26 @@ class Config:
     @sc2rs_enabled.setter
     def sc2rs_enabled(self, value: bool) -> None:
         self.config["SC2_REPLAY_STATS"]["ENABLED"] = "yes" if value else "no"
+
+    @property
+    def replay_source(self) -> str:
+        # default to sc2replaystats so config files created before local replay parsing was
+        # added keep working
+        return self.config.get(
+            "SC2_REPLAY_STATS", "REPLAY_SOURCE", fallback=REPLAY_SOURCE_SC2REPLAYSTATS
+        ).upper()
+
+    @replay_source.setter
+    def replay_source(self, value: str) -> None:
+        self.config["SC2_REPLAY_STATS"]["REPLAY_SOURCE"] = value
+
+    @property
+    def sc2_accounts_folder(self) -> str:
+        return self.config["SC2_REPLAY_STATS"]["SC2_ACCOUNTS_FOLDER"]
+
+    @sc2_accounts_folder.setter
+    def sc2_accounts_folder(self, value: str) -> None:
+        self.config["SC2_REPLAY_STATS"]["SC2_ACCOUNTS_FOLDER"] = value
 
     @property
     def sc2rs_authkey(self) -> str:
