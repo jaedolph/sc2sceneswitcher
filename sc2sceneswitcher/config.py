@@ -1,11 +1,14 @@
 """Config class used for storing/validating configuration."""
 
 import configparser
+import logging
 import os
 import pathlib
 from typing import Any
 
 from sc2sceneswitcher.exceptions import ConfigError
+
+LOG = logging.getLogger("sc2sceneswitcher")
 
 DEFAULT_CONFIG_FILE_NAME = "sc2sceneswitcher.ini"
 DEFAULT_CONFIG_FILE_PATH = str(pathlib.Path.home() / DEFAULT_CONFIG_FILE_NAME)
@@ -75,9 +78,16 @@ class Config:
         if not self.config.has_option("POST_GAME_STATS", "LAST_GAME_FILE_PATH"):
             return False
 
+        last_game_file_path = self.config.get("POST_GAME_STATS", "LAST_GAME_FILE_PATH")
         self.config.remove_option("POST_GAME_STATS", "LAST_GAME_FILE_PATH")
         if not self.config.has_option("POST_GAME_STATS", "BROWSER_SOURCE_PORT"):
             self.browser_source_port = DEFAULT_BROWSER_SOURCE_PORT
+        LOG.warning(
+            'Post game stats are no longer written to "%s". Replace the Text source that reads '
+            "that file with a Browser source using the URL http://localhost:%s/lastgame",
+            last_game_file_path,
+            self.browser_source_port,
+        )
         return True
 
     def validate_post_game_stats_section(self) -> None:

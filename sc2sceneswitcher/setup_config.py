@@ -114,7 +114,9 @@ def configure_post_game_stats(config: Config) -> Config:
         print("Please enter a number e.g. 8765")
     print(
         "\nAdd a 'Browser' source to your stream with the URL "
-        f"http://localhost:{config.browser_source_port}/lastgame to show the post game stats."
+        f"http://localhost:{config.browser_source_port}/lastgame to show the post game stats. "
+        "Tick 'Refresh browser when scene becomes active' in the source's properties so it "
+        "reloads if your streaming program was opened before sc2sceneswitcher."
     )
     print("\n" * 5)
 

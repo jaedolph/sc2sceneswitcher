@@ -9,7 +9,9 @@ Features:
   SC2 saves on your computer is parsed using [sc2reader](https://github.com/ggtracker/sc2reader) as soon as the game
   ends. The stats can be displayed by adding a "Browser" source with the URL `http://localhost:8765/lastgame` (or
   whatever port you set in the configuration). The page has a transparent background and can be restyled using the
-  browser source's "Custom CSS" setting.
+  browser source's "Custom CSS" setting. Tick "Refresh browser when scene becomes active" in the browser source's
+  properties: if your streaming program is opened before sc2sceneswitcher is running, the page fails to load and
+  won't retry on its own (you can also click "Refresh" in the source's properties).
 
 To use the predictions feature you must also enable post game stats. The internal SC2 client API gives very limited
 information that can be unreliable for determining the result of a game, so the result is read from the replay
