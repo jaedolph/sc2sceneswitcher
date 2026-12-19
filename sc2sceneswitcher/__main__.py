@@ -259,11 +259,18 @@ class Runner:
         while not setup_complete:
             try:
                 # start the browser source first so it is available while waiting for SC2. It is
-                # only started once so retrying setup doesn't fail with the port already in use
+                # only tried once so retrying setup doesn't fail with the port already in use, and
+                # a failure doesn't stop scene switching or predictions from working
                 if self.config.post_game_stats_enabled and self.browser_source is None:
-                    browser_source = BrowserSource(self.config.browser_source_port)
-                    browser_source.start()
-                    self.browser_source = browser_source
+                    self.browser_source = BrowserSource(self.config.browser_source_port)
+                    try:
+                        self.browser_source.start()
+                    except SetupError as exp:
+                        LOG.error(
+                            "%s. Post game stats will not be shown on stream. Set "
+                            "BROWSER_SOURCE_PORT in the config to a free port and restart",
+                            exp,
+                        )
 
                 # make sure SC2 has been started
                 if is_in_game(self.config.show_load_screen) is None:
