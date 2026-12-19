@@ -13,10 +13,6 @@ DEFAULT_CONFIG_FILE_PATH = str(pathlib.Path.home() / DEFAULT_CONFIG_FILE_NAME)
 DEFAULT_LAST_GAME_FILE_NAME = "last_game.txt"
 DEFAULT_LAST_GAME_FILE_PATH = str(pathlib.Path.home() / DEFAULT_LAST_GAME_FILE_NAME)
 
-REPLAY_SOURCE_LOCAL = "LOCAL"
-REPLAY_SOURCE_SC2REPLAYSTATS = "SC2REPLAYSTATS"
-REPLAY_SOURCES = [REPLAY_SOURCE_LOCAL, REPLAY_SOURCE_SC2REPLAYSTATS]
-
 
 # pylint: disable=too-many-public-methods
 class Config:
@@ -33,7 +29,7 @@ class Config:
     def new_config(self) -> None:
         """Creates sections so new config can be created."""
         self.config.add_section("TWITCH")
-        self.config.add_section("SC2_REPLAY_STATS")
+        self.config.add_section("POST_GAME_STATS")
         self.config.add_section("SCENE_SWITCHER")
 
     def load_config(self) -> None:
@@ -44,21 +40,15 @@ class Config:
         self.config.read(self.config_file_path)
         self.validate_config()
 
-    def validate_sc2rs_section(self) -> None:
-        """Validates the [SC2_REPLAY_STATS] section of the config."""
+    def validate_post_game_stats_section(self) -> None:
+        """Validates the [POST_GAME_STATS] section of the config."""
         try:
             assert self.config.has_section(
-                "SC2_REPLAY_STATS"
-            ), 'Could not find section "SC2_REPLAY_STATS"'
-            assert isinstance(self.sc2rs_enabled, bool)
-            if self.sc2rs_enabled:
-                assert (
-                    self.replay_source in REPLAY_SOURCES
-                ), f"REPLAY_SOURCE must be one of {', '.join(REPLAY_SOURCES)}"
-                if self.replay_source == REPLAY_SOURCE_SC2REPLAYSTATS:
-                    assert self.is_non_empty_string(self.sc2rs_authkey)
-                if self.replay_source == REPLAY_SOURCE_LOCAL:
-                    assert self.is_non_empty_string(self.sc2_accounts_folder)
+                "POST_GAME_STATS"
+            ), 'Could not find section "POST_GAME_STATS"'
+            assert isinstance(self.post_game_stats_enabled, bool)
+            if self.post_game_stats_enabled:
+                assert self.is_non_empty_string(self.sc2_accounts_folder)
                 assert self.is_non_empty_string(self.last_game_file_path)
         except (configparser.Error, AssertionError, ValueError, KeyError) as exp:
             raise ConfigError(exp) from exp
@@ -103,8 +93,8 @@ class Config:
             assert self.config.has_section("TWITCH"), 'Could not find section "TWITCH"'
             assert isinstance(self.twitch_enabled, bool)
             if self.twitch_enabled:
-                assert self.sc2rs_enabled, (
-                    "Post game stats (SC2_REPLAY_STATS section) must be enabled to use the "
+                assert self.post_game_stats_enabled, (
+                    "Post game stats (POST_GAME_STATS section) must be enabled to use the "
                     "predictions feature"
                 )
                 assert self.is_non_empty_string(self.client_id)
@@ -121,7 +111,7 @@ class Config:
     def validate_config(self) -> None:
         """Validates that the current config."""
         self.validate_switcher_section()
-        self.validate_sc2rs_section()
+        self.validate_post_game_stats_section()
         self.validate_twitch_section()
 
     def write_config(self) -> None:
@@ -133,48 +123,28 @@ class Config:
     # pylint: disable=missing-function-docstring
 
     @property
-    def sc2rs_enabled(self) -> bool:
-        return self.config.getboolean("SC2_REPLAY_STATS", "ENABLED")
+    def post_game_stats_enabled(self) -> bool:
+        return self.config.getboolean("POST_GAME_STATS", "ENABLED")
 
-    @sc2rs_enabled.setter
-    def sc2rs_enabled(self, value: bool) -> None:
-        self.config["SC2_REPLAY_STATS"]["ENABLED"] = "yes" if value else "no"
-
-    @property
-    def replay_source(self) -> str:
-        # default to sc2replaystats so config files created before local replay parsing was
-        # added keep working
-        return self.config.get(
-            "SC2_REPLAY_STATS", "REPLAY_SOURCE", fallback=REPLAY_SOURCE_SC2REPLAYSTATS
-        ).upper()
-
-    @replay_source.setter
-    def replay_source(self, value: str) -> None:
-        self.config["SC2_REPLAY_STATS"]["REPLAY_SOURCE"] = value
+    @post_game_stats_enabled.setter
+    def post_game_stats_enabled(self, value: bool) -> None:
+        self.config["POST_GAME_STATS"]["ENABLED"] = "yes" if value else "no"
 
     @property
     def sc2_accounts_folder(self) -> str:
-        return self.config["SC2_REPLAY_STATS"]["SC2_ACCOUNTS_FOLDER"]
+        return self.config["POST_GAME_STATS"]["SC2_ACCOUNTS_FOLDER"]
 
     @sc2_accounts_folder.setter
     def sc2_accounts_folder(self, value: str) -> None:
-        self.config["SC2_REPLAY_STATS"]["SC2_ACCOUNTS_FOLDER"] = value
-
-    @property
-    def sc2rs_authkey(self) -> str:
-        return self.config["SC2_REPLAY_STATS"]["AUTH_KEY"]
-
-    @sc2rs_authkey.setter
-    def sc2rs_authkey(self, value: str) -> None:
-        self.config["SC2_REPLAY_STATS"]["AUTH_KEY"] = value
+        self.config["POST_GAME_STATS"]["SC2_ACCOUNTS_FOLDER"] = value
 
     @property
     def last_game_file_path(self) -> str:
-        return self.config["SC2_REPLAY_STATS"]["LAST_GAME_FILE_PATH"]
+        return self.config["POST_GAME_STATS"]["LAST_GAME_FILE_PATH"]
 
     @last_game_file_path.setter
     def last_game_file_path(self, value: str) -> None:
-        self.config["SC2_REPLAY_STATS"]["LAST_GAME_FILE_PATH"] = value
+        self.config["POST_GAME_STATS"]["LAST_GAME_FILE_PATH"] = value
 
     @property
     def twitch_enabled(self) -> bool:
