@@ -16,6 +16,7 @@ from twitchAPI.object.api import Prediction
 from twitchAPI.type import TwitchAPIException
 
 from sc2sceneswitcher import setup_config
+from sc2sceneswitcher.browser_source import BrowserSource
 from sc2sceneswitcher.config import DEFAULT_CONFIG_FILE_PATH, Config
 from sc2sceneswitcher.exceptions import ConfigError, SetupError
 from sc2sceneswitcher.local_replays import LocalReplays
@@ -52,6 +53,7 @@ class Runner:
         self.prediction: Optional[Prediction] = None
         self.switcher: Optional[Switcher] = None
         self.replays: Optional[LocalReplays] = None
+        self.browser_source: Optional[BrowserSource] = None
         self.predictions: Optional[Predictions] = None
         self.streamer_won: Optional[bool] = None
         self.game_is_replay: Optional[bool] = None
@@ -74,6 +76,9 @@ class Runner:
             if self.switcher.streamlabs_ws_client:
                 LOG.debug("Disconnecting Streamlabs websocket")
                 self.switcher.streamlabs_ws_client.close()
+        if self.browser_source is not None:
+            LOG.debug("Stopping browser source")
+            self.browser_source.stop()
         LOG.info("Exiting")
         custom_exit(0)
 
@@ -253,6 +258,13 @@ class Runner:
         setup_complete = False
         while not setup_complete:
             try:
+                # start the browser source first so it is available while waiting for SC2. It is
+                # only started once so retrying setup doesn't fail with the port already in use
+                if self.config.post_game_stats_enabled and self.browser_source is None:
+                    browser_source = BrowserSource(self.config.browser_source_port)
+                    browser_source.start()
+                    self.browser_source = browser_source
+
                 # make sure SC2 has been started
                 if is_in_game(self.config.show_load_screen) is None:
                     raise SetupError("SC2 client is not responding yet, it may not be running")
@@ -264,7 +276,8 @@ class Runner:
 
                 # set up post game stats from local replays
                 if self.config.post_game_stats_enabled:
-                    self.replays = LocalReplays(self.config)
+                    assert self.browser_source is not None
+                    self.replays = LocalReplays(self.config, self.browser_source)
                     self.replays.setup()
 
                 # set up Twitch API connection for predictions

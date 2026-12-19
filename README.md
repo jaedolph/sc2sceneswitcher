@@ -7,8 +7,9 @@ Features:
 * Auto start and payout channel point predictions (must be an Affiliate or Partner to use this feature).
 * Display post game stats (map, game length, result, race, MMR and APM of each player) after a game. The replay that
   SC2 saves on your computer is parsed using [sc2reader](https://github.com/ggtracker/sc2reader) as soon as the game
-  ends. The stats can be displayed by adding a "Text" source with "Read from file" and setting the path to
-  "~/last_game.txt" (or whatever path you set in the configuration).
+  ends. The stats can be displayed by adding a "Browser" source with the URL `http://localhost:8765/lastgame` (or
+  whatever port you set in the configuration). The page has a transparent background and can be restyled using the
+  browser source's "Custom CSS" setting.
 
 To use the predictions feature you must also enable post game stats. The internal SC2 client API gives very limited
 information that can be unreliable for determining the result of a game, so the result is read from the replay
@@ -71,7 +72,7 @@ prediction_loss_option = NO # prediction option that will get payed out after a 
 [POST_GAME_STATS]
 enabled = yes # enable post game stats
 sc2_accounts_folder = C:\Users\jaedolph\Documents\StarCraft II\Accounts # SC2 accounts folder containing replays
-last_game_file_path = C:\Users\jaedolph\last_game.txt # path that last replay info will be saved
+browser_source_port = 8765 # port of the post game stats browser source (http://localhost:8765/lastgame)
 
 [SCENE_SWITCHER]
 enabled = yes # enable scene switching
@@ -90,24 +91,17 @@ Install using pip to get the configuration utility
 python3 -m pip install . --user
 sc2sceneswitcher --configure
 ```
-Ensure you use `/tmp/last_game.txt` as the value for `Where would you like the post game stats to be saved?`.
 Use `/sc2-accounts` as the value for the "Accounts" folder and mount your SC2 accounts folder there as shown below.
 
-
-To run using podman you need to use `podman unshare` to set the correct permissions on the `last_game.txt` file:
 ```bash
-# create last_game.txt with correct permissions for rootless podman
-export LAST_GAME_FILE=~/Documents/twitch/obs/last_game.txt
 export SC2_ACCOUNTS_FOLDER="$HOME/Games/battlenet/drive_c/users/$USER/Documents/StarCraft II/Accounts"
-touch $LAST_GAME_FILE
-podman unshare chown 1001:1001 $LAST_GAME_FILE
-# run container (need to use --net=host to access the SC2 client API and OBS websocket on 127.0.0.1)
+# run container (need to use --net=host to access the SC2 client API and OBS websocket on 127.0.0.1, and so
+# OBS can reach the post game stats browser source)
 podman run \
   -d \
   --name sc2sceneswitcher \
   --net=host \
   -v ~/sc2sceneswitcher.ini:/usr/src/app/sc2sceneswitcher.ini:z \
-  -v $LAST_GAME_FILE:/tmp/last_game.txt:z \
   -v "$SC2_ACCOUNTS_FOLDER":/sc2-accounts:ro,z \
   docker.io/jaedolph/sc2sceneswitcher:latest
 ```

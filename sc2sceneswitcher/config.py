@@ -10,8 +10,7 @@ from sc2sceneswitcher.exceptions import ConfigError
 DEFAULT_CONFIG_FILE_NAME = "sc2sceneswitcher.ini"
 DEFAULT_CONFIG_FILE_PATH = str(pathlib.Path.home() / DEFAULT_CONFIG_FILE_NAME)
 
-DEFAULT_LAST_GAME_FILE_NAME = "last_game.txt"
-DEFAULT_LAST_GAME_FILE_PATH = str(pathlib.Path.home() / DEFAULT_LAST_GAME_FILE_NAME)
+DEFAULT_BROWSER_SOURCE_PORT = 8765
 
 
 # pylint: disable=too-many-public-methods
@@ -39,6 +38,7 @@ class Config:
 
         self.config.read(self.config_file_path)
         migrated = self.migrate_sc2_replay_stats_section()
+        migrated = self.migrate_last_game_file_path() or migrated
         self.validate_config()
         if migrated:
             self.write_config()
@@ -61,9 +61,23 @@ class Config:
         self.config.add_section("POST_GAME_STATS")
         self.post_game_stats_enabled = old.getboolean("ENABLED", fallback=False)
         self.sc2_accounts_folder = find_accounts_folder()
-        self.last_game_file_path = old.get("LAST_GAME_FILE_PATH", DEFAULT_LAST_GAME_FILE_PATH)
+        self.browser_source_port = DEFAULT_BROWSER_SOURCE_PORT
         # drop the old section so the SC2ReplayStats auth key isn't kept around
         self.config.remove_section("SC2_REPLAY_STATS")
+        return True
+
+    def migrate_last_game_file_path(self) -> bool:
+        """Replace the LAST_GAME_FILE_PATH setting from older versions with BROWSER_SOURCE_PORT, as
+        post game stats are now shown with a browser source instead of a text file.
+
+        :return: True if the config was migrated
+        """
+        if not self.config.has_option("POST_GAME_STATS", "LAST_GAME_FILE_PATH"):
+            return False
+
+        self.config.remove_option("POST_GAME_STATS", "LAST_GAME_FILE_PATH")
+        if not self.config.has_option("POST_GAME_STATS", "BROWSER_SOURCE_PORT"):
+            self.browser_source_port = DEFAULT_BROWSER_SOURCE_PORT
         return True
 
     def validate_post_game_stats_section(self) -> None:
@@ -75,7 +89,9 @@ class Config:
             assert isinstance(self.post_game_stats_enabled, bool)
             if self.post_game_stats_enabled:
                 assert self.is_non_empty_string(self.sc2_accounts_folder)
-                assert self.is_non_empty_string(self.last_game_file_path)
+                assert (
+                    1 <= self.browser_source_port <= 65535
+                ), f"invalid browser source port {self.browser_source_port}"
         except (configparser.Error, AssertionError, ValueError, KeyError) as exp:
             raise ConfigError(exp) from exp
 
@@ -165,12 +181,13 @@ class Config:
         self.config["POST_GAME_STATS"]["SC2_ACCOUNTS_FOLDER"] = value
 
     @property
-    def last_game_file_path(self) -> str:
-        return self.config["POST_GAME_STATS"]["LAST_GAME_FILE_PATH"]
+    def browser_source_port(self) -> int:
+        return self.config.getint("POST_GAME_STATS", "BROWSER_SOURCE_PORT")
 
-    @last_game_file_path.setter
-    def last_game_file_path(self, value: str) -> None:
-        self.config["POST_GAME_STATS"]["LAST_GAME_FILE_PATH"] = value
+    @browser_source_port.setter
+    def browser_source_port(self, value: int) -> None:
+        assert isinstance(value, int)
+        self.config["POST_GAME_STATS"]["BROWSER_SOURCE_PORT"] = str(value)
 
     @property
     def twitch_enabled(self) -> bool:

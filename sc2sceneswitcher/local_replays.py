@@ -11,8 +11,8 @@ from typing import Any, Optional
 
 import sc2reader
 from sc2reader.engine.plugins import APMTracker, ContextLoader, GameHeartNormalizer
-from tabulate import tabulate
 
+from sc2sceneswitcher.browser_source import BrowserSource
 from sc2sceneswitcher.config import Config
 from sc2sceneswitcher.exceptions import SetupError
 
@@ -86,15 +86,16 @@ def load_replay(replay_path: str) -> Any:
 
 
 class LocalReplays:
-    """Finds and parses the replay of the last game from the local replay folder and writes post
-    game stats to file.
+    """Finds and parses the replay of the last game from the local replay folder and shows the post
+    game stats on the browser source.
 
     :param config: Config object containing application configuration
+    :param browser_source: browser source used to show the post game stats
     """
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: Config, browser_source: BrowserSource) -> None:
         self.accounts_folder = config.sc2_accounts_folder
-        self.last_game_file_path = config.last_game_file_path
+        self.browser_source = browser_source
 
         self.last_game_start = time.time()
         self.last_replay_found = True
@@ -159,22 +160,21 @@ class LocalReplays:
 
         return newest_path
 
-    def process_last_replay(self, replay: Any) -> tuple[Optional[bool], str]:
+    def process_last_replay(self, replay: Any) -> tuple[Optional[bool], dict[str, Any]]:
         """Create the post game stats for a replay.
 
         :param replay: replay object loaded by sc2reader
-        :return: tuple containing if the streamer won (None if it could not be determined) and a
-            replay info table e.g.
-            ***** LAST GAME *****
-            Alcyone LE | 0:00:01
-            -  -------------  ------  -------  -----
-            L  Jaedolph       Terran  4329MMR  700APM
-            W  A.I. 1 (Easy)  Zerg    0MMR     83APM
-            -  -------------  ------  -------  -----
+        :return: tuple containing if the streamer won (None if it could not be determined) and the
+            post game stats e.g.
+            {
+                "map": "Alcyone LE",
+                "length": "0:00:01",
+                "players": [
+                    {"won": False, "name": "Jaedolph", "race": "Terran", "mmr": 4329, "apm": 700},
+                    {"won": True, "name": "A.I. 1 (Easy)", "race": "Zerg", "mmr": 0, "apm": 83},
+                ],
+            }
         """
-        message = "***** LAST GAME *****\n"
-        message += f"{replay.map_name} | {timedelta(seconds=replay.real_length.seconds)}\n"
-
         players = []
         streamer_won = None
         for player in replay.players:
@@ -182,18 +182,22 @@ class LocalReplays:
             if player.toon_handle in self.toon_handles and player.result in ["Win", "Loss"]:
                 streamer_won = won
             players.append(
-                [
-                    "W" if won else "L",
-                    player.name,
-                    player.play_race,
-                    f"{player.mmr or 0}MMR" if player.is_human else "0MMR",
-                    f"{round(getattr(player, 'avg_apm', 0))}APM",
-                ]
+                {
+                    "won": won,
+                    "name": player.name,
+                    "race": player.play_race,
+                    "mmr": (player.mmr or 0) if player.is_human else 0,
+                    "apm": round(getattr(player, "avg_apm", 0)),
+                }
             )
-        message += tabulate(players)
-        LOG.debug("Replay info:\n%s", message)
+        game = {
+            "map": replay.map_name,
+            "length": str(timedelta(seconds=replay.real_length.seconds)),
+            "players": players,
+        }
+        LOG.debug("Replay info: %s", game)
 
-        return streamer_won, message
+        return streamer_won, game
 
     def search_for_last_replay(self) -> Optional[bool]:
         """Try to get the last replay.
@@ -227,7 +231,7 @@ class LocalReplays:
                 self.last_replay_found = True
             return None
 
-        streamer_won, replay_info = self.process_last_replay(replay)
+        streamer_won, game = self.process_last_replay(replay)
         if streamer_won is None:
             LOG.warning(
                 "Could not determine the result of the game for profiles %s from replay %s",
@@ -235,25 +239,17 @@ class LocalReplays:
                 replay_path,
             )
 
-        LOG.info("Writing replay info to %s", self.last_game_file_path)
-        self.write_last_game_file(replay_info)
+        LOG.info("Showing post game stats on browser source")
+        self.browser_source.last_game = game
 
         # mark the last replay as "found" so we stop searching for it
         self.last_replay_found = True
         return streamer_won
 
-    def write_last_game_file(self, text: str) -> None:
-        """Write text to the last game file.
-
-        :param text: text to write
-        """
-        with open(self.last_game_file_path, "w", encoding="utf-8") as file:
-            file.write(text)
-
     def clear_last_replay_info(self) -> None:
-        """Reset the "last replay" file and last game start time."""
+        """Clear the post game stats and reset the last game start time."""
 
         self.last_game_start = time.time()
         self.pending_replay = None
         self.parse_attempts = 0
-        self.write_last_game_file("")
+        self.browser_source.last_game = None
