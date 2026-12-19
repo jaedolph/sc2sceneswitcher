@@ -13,6 +13,7 @@ dependencies = [
     "tabulate == 0.*",
     "twitchAPI == 4.*",
     "pwinput == 1.*",
+    "sc2reader >= 1.9.0, < 2",
     "websocket-client == 1.*",
 ]
 
@@ -44,4 +45,8 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "pwinput"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "sc2reader.*"
 ignore_missing_imports = true
