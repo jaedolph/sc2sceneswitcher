@@ -38,7 +38,33 @@ class Config:
             raise ConfigError(f'could not open config file "{self.config_file_path}"')
 
         self.config.read(self.config_file_path)
+        migrated = self.migrate_sc2_replay_stats_section()
         self.validate_config()
+        if migrated:
+            self.write_config()
+
+    def migrate_sc2_replay_stats_section(self) -> bool:
+        """Replace the [SC2_REPLAY_STATS] section from older versions with [POST_GAME_STATS].
+
+        :return: True if the config was migrated
+        """
+        if not self.config.has_section("SC2_REPLAY_STATS") or self.config.has_section(
+            "POST_GAME_STATS"
+        ):
+            return False
+
+        # imported here to avoid a circular import
+        # pylint: disable-next=import-outside-toplevel,cyclic-import
+        from sc2sceneswitcher.local_replays import find_accounts_folder
+
+        old = self.config["SC2_REPLAY_STATS"]
+        self.config.add_section("POST_GAME_STATS")
+        self.post_game_stats_enabled = old.getboolean("ENABLED", fallback=False)
+        self.sc2_accounts_folder = find_accounts_folder()
+        self.last_game_file_path = old.get("LAST_GAME_FILE_PATH", DEFAULT_LAST_GAME_FILE_PATH)
+        # drop the old section so the SC2ReplayStats auth key isn't kept around
+        self.config.remove_section("SC2_REPLAY_STATS")
+        return True
 
     def validate_post_game_stats_section(self) -> None:
         """Validates the [POST_GAME_STATS] section of the config."""

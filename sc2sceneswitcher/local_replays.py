@@ -60,6 +60,31 @@ def find_accounts_folder() -> str:
     return max(existing, key=newest_replay_mtime)
 
 
+def load_replay(replay_path: str) -> Any:
+    """Load a replay with sc2reader, falling back to skipping the game events (and APM) if they
+    can't be parsed, as sc2reader often can't decode game events for new SC2 builds.
+
+    :param replay_path: path to the replay file
+    :return: replay object loaded by sc2reader
+    """
+    try:
+        # load_level=4 loads the game events which are needed to calculate APM
+        return sc2reader.load_replay(  # pylint: disable=no-member
+            replay_path, load_level=4, engine=REPLAY_ENGINE
+        )
+    except Exception as exp:  # pylint: disable=broad-exception-caught
+        LOG.warning(
+            "Failed to parse game events of replay %s, APM will show as 0: %s %s",
+            replay_path,
+            type(exp).__name__,
+            exp,
+        )
+    # load_level=2 loads the players and results only
+    return sc2reader.load_replay(  # pylint: disable=no-member
+        replay_path, load_level=2, engine=REPLAY_ENGINE
+    )
+
+
 class LocalReplays:
     """Finds and parses the replay of the last game from the local replay folder and writes post
     game stats to file.
@@ -182,14 +207,13 @@ class LocalReplays:
             return None
 
         try:
-            # load_level=4 loads the game events which are needed to calculate APM
-            replay = sc2reader.load_replay(  # pylint: disable=no-member
-                replay_path, load_level=4, engine=REPLAY_ENGINE
-            )
+            replay = load_replay(replay_path)
         except Exception as exp:  # pylint: disable=broad-exception-caught
             # sc2reader can raise many different exception types for corrupt or unsupported
             # replays so catch everything here
             self.parse_attempts += 1
+            # wait for the file size to be stable again before the next attempt
+            self.pending_replay = None
             LOG.error(
                 "Failed to parse replay %s (attempt %s of %s): %s %s",
                 replay_path,
