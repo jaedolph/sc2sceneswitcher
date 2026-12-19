@@ -10,18 +10,17 @@ import os
 import traceback
 from time import sleep
 from types import FrameType
-from typing import Optional, Union
+from typing import Optional
 
 from twitchAPI.object.api import Prediction
 from twitchAPI.type import TwitchAPIException
 
 from sc2sceneswitcher import setup_config
-from sc2sceneswitcher.config import DEFAULT_CONFIG_FILE_PATH, REPLAY_SOURCE_LOCAL, Config
+from sc2sceneswitcher.config import DEFAULT_CONFIG_FILE_PATH, Config
 from sc2sceneswitcher.exceptions import ConfigError, SetupError
 from sc2sceneswitcher.local_replays import LocalReplays
 from sc2sceneswitcher.predictions import Predictions
 from sc2sceneswitcher.sc2 import get_game_details, is_in_game
-from sc2sceneswitcher.sc2replaystats import SC2ReplayStats
 from sc2sceneswitcher.switcher import Switcher
 
 LOG = logging.getLogger(__name__)
@@ -52,7 +51,7 @@ class Runner:
         self.in_game_prev = False
         self.prediction: Optional[Prediction] = None
         self.switcher: Optional[Switcher] = None
-        self.replay_source: Optional[Union[LocalReplays, SC2ReplayStats]] = None
+        self.replays: Optional[LocalReplays] = None
         self.predictions: Optional[Predictions] = None
         self.streamer_won: Optional[bool] = None
         self.game_is_replay: Optional[bool] = None
@@ -98,8 +97,8 @@ class Runner:
             assert self.predictions is not None
             self.prediction = await self.predictions.start_prediction()
             # clear the last replay info so we get the right replay for this prediction
-            assert self.replay_source is not None
-            self.replay_source.clear_last_replay_info()
+            assert self.replays is not None
+            self.replays.clear_last_replay_info()
         except TwitchAPIException as exp:
             LOG.error("Failed to start prediction: %s", exp)
 
@@ -130,10 +129,10 @@ class Runner:
         # switch to in game scene
         if self.switcher:
             self.switcher.switch_to_in_game_scene()
-        if not self.predictions and self.replay_source:
+        if not self.predictions and self.replays:
             # if predictions are not enabled, we need to clear the last replay info when
             # the game starts rather than when the prediction starts.
-            self.replay_source.clear_last_replay_info()
+            self.replays.clear_last_replay_info()
 
         # on first entering a game, it will be unknown if this is a replay or not
         self.game_is_replay = None
@@ -144,7 +143,7 @@ class Runner:
         if self.switcher:
             self.switcher.switch_to_out_of_game_scene()
 
-        if self.replay_source:
+        if self.replays:
             if self.game_is_replay is None:
                 # need to check if a game has been played to avoid an edge case that happens
                 # when the sc2 client is first started
@@ -154,7 +153,7 @@ class Runner:
                 )
             if self.game_is_replay is False:
                 # toggle searching for the replay of the game that just finished
-                self.replay_source.last_replay_found = False
+                self.replays.last_replay_found = False
             if self.game_is_replay is True:
                 LOG.debug(
                     "Skipping searching for replay. "
@@ -197,10 +196,10 @@ class Runner:
     async def on_every_loop(self) -> None:
         """Run tasks every poll loop."""
 
-        if self.replay_source:
+        if self.replays:
             # if required, check if the replay of the previous game is available
-            if not self.replay_source.last_replay_found:
-                self.streamer_won = self.replay_source.search_for_last_replay()
+            if not self.replays.last_replay_found:
+                self.streamer_won = self.replays.search_for_last_replay()
                 # once the result of the game is known, pay out the prediction
                 if self.prediction and self.predictions and self.streamer_won is not None:
                     await self.end_prediction()
@@ -249,13 +248,10 @@ class Runner:
                     self.switcher = Switcher(self.config)
                     self.switcher.setup()
 
-                # set up post game stats from local replays or SC2ReplayStats
-                if self.config.sc2rs_enabled:
-                    if self.config.replay_source == REPLAY_SOURCE_LOCAL:
-                        self.replay_source = LocalReplays(self.config)
-                    else:
-                        self.replay_source = SC2ReplayStats(self.config)
-                    self.replay_source.setup()
+                # set up post game stats from local replays
+                if self.config.post_game_stats_enabled:
+                    self.replays = LocalReplays(self.config)
+                    self.replays.setup()
 
                 # set up Twitch API connection for predictions
                 if self.config.twitch_enabled:

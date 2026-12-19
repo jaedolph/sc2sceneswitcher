@@ -5,12 +5,7 @@ from twitchAPI.oauth import UserAuthenticator
 from twitchAPI.twitch import Twitch
 from twitchAPI.type import AuthScope, TwitchAPIException
 
-from sc2sceneswitcher.config import (
-    DEFAULT_LAST_GAME_FILE_PATH,
-    REPLAY_SOURCE_LOCAL,
-    REPLAY_SOURCE_SC2REPLAYSTATS,
-    Config,
-)
+from sc2sceneswitcher.config import DEFAULT_LAST_GAME_FILE_PATH, Config
 from sc2sceneswitcher.exceptions import ConfigError
 from sc2sceneswitcher.local_replays import find_accounts_folder
 
@@ -72,7 +67,7 @@ def configure_twitch(config: Config) -> Config:
     return config
 
 
-def configure_sc2rs(config: Config) -> Config:
+def configure_post_game_stats(config: Config) -> Config:
     """Configure post game stats settings.
 
     :param config: Config object to update
@@ -82,45 +77,28 @@ def configure_sc2rs(config: Config) -> Config:
     # automatically enable post game stats if the user has enabled twitch predictions as it
     # is required for the predictions to work.
     if config.twitch_enabled:
-        config.sc2rs_enabled = True
+        config.post_game_stats_enabled = True
     else:
-        config.sc2rs_enabled = input_bool(
+        config.post_game_stats_enabled = input_bool(
             "Would you like to save post game stats to a file to show on stream? (yes/no): "
         )
 
-    if not config.sc2rs_enabled:
+    if not config.post_game_stats_enabled:
         # don't configure post game stats if the user doesn't need it
         return config
 
-    use_local = input_bool(
-        "\nPost game stats can be read from the replay files SC2 saves on this computer "
-        "(recommended, fastest, no account required) or from SC2ReplayStats.\n"
-        "Would you like to read replays from this computer? (yes/no): "
+    print(
+        "\nPost game stats are read from the replays that SC2 saves on this computer. Make sure "
+        "saving multiplayer replays is enabled in SC2 (it is by default)."
     )
-    print("\n" * 5)
-
-    if use_local:
-        config.replay_source = REPLAY_SOURCE_LOCAL
-        default_accounts_folder = find_accounts_folder()
-        sc2_accounts_folder = input(
-            'Where is your "StarCraft II\\Accounts" folder? '
-            f"(leave blank to use '{default_accounts_folder}'): "
-        )
-        if not sc2_accounts_folder:
-            sc2_accounts_folder = default_accounts_folder
-        config.sc2_accounts_folder = sc2_accounts_folder
-    else:
-        config.replay_source = REPLAY_SOURCE_SC2REPLAYSTATS
-        print(
-            "1. Sign in to https://sc2replaystats.com\n"
-            "2. Ensure you set up the uploader application from "
-            "https://sc2replaystats.com/account/download\n"
-            '3. Navigate to "My Account" -> "Settings" -> "API Access"\n'
-            '4. Copy your "Authorization Key" (you may need to click "Generate New API Key")\n'
-        )
-        input("\nPress `ENTER` when complete.")
-        print("\n" * 5)
-        config.sc2rs_authkey = pwinput('Copy and paste the "Authorization Key" here: ')
+    default_accounts_folder = find_accounts_folder()
+    sc2_accounts_folder = input(
+        '\nWhere is your "StarCraft II\\Accounts" folder? '
+        f"(leave blank to use '{default_accounts_folder}'): "
+    )
+    if not sc2_accounts_folder:
+        sc2_accounts_folder = default_accounts_folder
+    config.sc2_accounts_folder = sc2_accounts_folder
 
     last_game_file_path = input(
         "\nWhere would you like the post game stats to be saved? "
@@ -333,7 +311,7 @@ async def configure(config_file_path: str) -> None:
 
             # enable post game stats as this is required for predictions to work and for the
             # twitch configuration to validate
-            config.sc2rs_enabled = True
+            config.post_game_stats_enabled = True
         try:
             config.validate_twitch_section()
             twitch_config_valid = True
@@ -344,19 +322,19 @@ async def configure(config_file_path: str) -> None:
     print("\n" * 5)
     print("POST GAME STATS SETUP")
     print("\n--------------------------")
-    sc2rs_config_valid = False
+    post_game_stats_config_valid = False
     if config_valid:
-        sc2rs_config_valid = not input_bool(
+        post_game_stats_config_valid = not input_bool(
             "Post game stats configuration is valid, would you like to update it? (yes/no): "
         )
-    while not sc2rs_config_valid:
-        config = configure_sc2rs(config)
+    while not post_game_stats_config_valid:
+        config = configure_post_game_stats(config)
         try:
-            config.validate_sc2rs_section()
-            sc2rs_config_valid = True
+            config.validate_post_game_stats_section()
+            post_game_stats_config_valid = True
         except ConfigError as exception:
             print(f"\nERROR: invalid config {exception}\n")
-            sc2rs_config_valid = False
+            post_game_stats_config_valid = False
 
     print("\n" * 5)
     print(f"Writing config file to {config.config_file_path}...")
