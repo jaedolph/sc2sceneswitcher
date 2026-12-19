@@ -12,7 +12,7 @@ from time import sleep
 from types import FrameType
 from typing import Optional
 
-from twitchAPI.twitch import Prediction
+from twitchAPI.object.api import Prediction
 from twitchAPI.type import TwitchAPIException
 
 from sc2sceneswitcher import setup_config

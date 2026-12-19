@@ -3,7 +3,8 @@
 import logging
 
 from twitchAPI.helper import first
-from twitchAPI.twitch import Prediction, Twitch
+from twitchAPI.object.api import Prediction
+from twitchAPI.twitch import Twitch
 from twitchAPI.type import AuthScope, PredictionStatus, TwitchAPIException
 
 from sc2sceneswitcher.exceptions import SetupError
