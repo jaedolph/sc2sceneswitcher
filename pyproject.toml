@@ -10,7 +10,6 @@ dependencies = [
     "obsws-python == 1.*",
     "requests == 2.*",
     "pytz >= 2024.1",
-    "tabulate == 0.*",
     "twitchAPI == 4.*",
     "pwinput == 1.*",
     "sc2reader >= 1.9.0, < 2",

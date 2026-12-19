@@ -5,7 +5,7 @@ from twitchAPI.oauth import UserAuthenticator
 from twitchAPI.twitch import Twitch
 from twitchAPI.type import AuthScope, TwitchAPIException
 
-from sc2sceneswitcher.config import DEFAULT_LAST_GAME_FILE_PATH, Config
+from sc2sceneswitcher.config import DEFAULT_BROWSER_SOURCE_PORT, Config
 from sc2sceneswitcher.exceptions import ConfigError
 from sc2sceneswitcher.local_replays import find_accounts_folder
 
@@ -80,7 +80,7 @@ def configure_post_game_stats(config: Config) -> Config:
         config.post_game_stats_enabled = True
     else:
         config.post_game_stats_enabled = input_bool(
-            "Would you like to save post game stats to a file to show on stream? (yes/no): "
+            "Would you like to show post game stats on stream? (yes/no): "
         )
 
     if not config.post_game_stats_enabled:
@@ -100,13 +100,22 @@ def configure_post_game_stats(config: Config) -> Config:
         sc2_accounts_folder = default_accounts_folder
     config.sc2_accounts_folder = sc2_accounts_folder
 
-    last_game_file_path = input(
-        "\nWhere would you like the post game stats to be saved? "
-        f"(leave blank to use '{DEFAULT_LAST_GAME_FILE_PATH}'): "
+    while True:
+        port = input(
+            "\nPost game stats are shown using a browser source. What port should it use? "
+            f"(leave blank to use '{DEFAULT_BROWSER_SOURCE_PORT}'): "
+        )
+        if not port:
+            config.browser_source_port = DEFAULT_BROWSER_SOURCE_PORT
+            break
+        if port.isdigit():
+            config.browser_source_port = int(port)
+            break
+        print("Please enter a number e.g. 8765")
+    print(
+        "\nAdd a 'Browser' source to your stream with the URL "
+        f"http://localhost:{config.browser_source_port}/lastgame to show the post game stats."
     )
-    if not last_game_file_path:
-        last_game_file_path = DEFAULT_LAST_GAME_FILE_PATH
-    config.last_game_file_path = last_game_file_path
     print("\n" * 5)
 
     return config
